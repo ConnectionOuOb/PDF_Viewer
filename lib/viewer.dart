@@ -1,12 +1,10 @@
-import 'object.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import 'image.dart';
+import 'object.dart';
 
 class BookPageViewer extends StatefulWidget {
-  final BookInfo book;
-  final PageController pageController;
-  final ValueChanged<int> onPageChanged;
-
   const BookPageViewer({
     super.key,
     required this.book,
@@ -14,143 +12,153 @@ class BookPageViewer extends StatefulWidget {
     required this.onPageChanged,
   });
 
+  final BookInfo book;
+  final PageController pageController;
+  final ValueChanged<int> onPageChanged;
+
   @override
   State<BookPageViewer> createState() => _BookPageViewerState();
 }
 
 class _BookPageViewerState extends State<BookPageViewer> {
-  final Map<int, TransformationController> _transformControllers = {};
+  final Map<int, TransformationController> _transformControllers = <int, TransformationController>{};
   int _currentIndex = 0;
 
   TransformationController _controllerFor(int pageIndex) {
     return _transformControllers.putIfAbsent(
       pageIndex,
-      () => TransformationController(),
+      TransformationController.new,
     );
   }
 
   @override
   void dispose() {
-    for (final c in _transformControllers.values) {
-      c.dispose();
+    for (final TransformationController controller in _transformControllers.values) {
+      controller.dispose();
     }
     super.dispose();
   }
 
   void _goToPage(int index) {
+    final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion) {
+      widget.pageController.jumpToPage(index);
+      return;
+    }
     widget.pageController.animateToPage(
       index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final notSinglePageBook = widget.book.pageCount != 1;
-    final bookId = widget.book.id;
-    final pageCount = widget.book.pageCount;
+    final bool notSinglePageBook = widget.book.pageCount != 1;
+    final int bookId = widget.book.id;
+    final int pageCount = widget.book.pageCount;
 
-    return Stack(
-      children: [
-        PageView.builder(
-          controller: widget.pageController,
-          itemCount: pageCount,
-          physics: const ClampingScrollPhysics(),
-          onPageChanged: (index) {
-            setState(() => _currentIndex = index);
-            widget.onPageChanged(index + 1);
-          },
-          itemBuilder: (context, index) {
-            final previewPath = 'assets/images/preview/$bookId/${index + 1}.png';
-            final fullPath = 'assets/images/full/$bookId/${index + 1}.png';
-            final transformCtrl = _controllerFor(index);
-
-            return GestureDetector(
-              onDoubleTapDown: (details) {
-                if (transformCtrl.value != Matrix4.identity()) {
-                  transformCtrl.value = Matrix4.identity();
-                } else {
-                  final pos = details.localPosition;
-                  transformCtrl.value = Matrix4.identity()
-                    ..translate(-pos.dx * 1.5, -pos.dy * 1.5)
-                    ..scale(2.5);
-                }
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+          if (_currentIndex > 0) {
+            _goToPage(_currentIndex - 1);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+          if (_currentIndex < pageCount - 1) {
+            _goToPage(_currentIndex + 1);
+          }
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: widget.pageController,
+              itemCount: pageCount,
+              physics: const ClampingScrollPhysics(),
+              onPageChanged: (int index) {
+                setState(() => _currentIndex = index);
+                widget.onPageChanged(index + 1);
               },
-              child: InteractiveViewer(
-                transformationController: transformCtrl,
-                minScale: 1.0,
-                maxScale: 5.0,
-                child: ProgressiveImage(
-                  previewPath: previewPath,
-                  fullPath: fullPath,
+              itemBuilder: (BuildContext context, int index) {
+                final String fullPath = 'assets/images/full/$bookId/${index + 1}.png';
+                final TransformationController transformCtrl = _controllerFor(index);
+
+                return GestureDetector(
+                  onDoubleTapDown: (TapDownDetails details) {
+                    if (transformCtrl.value != Matrix4.identity()) {
+                      transformCtrl.value = Matrix4.identity();
+                    } else {
+                      final Offset pos = details.localPosition;
+                      transformCtrl.value = Matrix4.identity()
+                        ..translateByDouble(-pos.dx * 1.5, -pos.dy * 1.5, 0, 1)
+                        ..scaleByDouble(2.5, 2.5, 1, 1);
+                    }
+                  },
+                  child: InteractiveViewer(
+                    transformationController: transformCtrl,
+                    minScale: 1.0,
+                    maxScale: 5.0,
+                    child: ProgressiveImage(
+                      fullPath: fullPath,
+                      semanticLabel: '${widget.book.title} 第 ${index + 1} 頁',
+                    ),
+                  ),
+                );
+              },
+            ),
+            if (_currentIndex > 0 && notSinglePageBook)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: _PageNavButton(
+                  icon: Icons.chevron_left,
+                  tooltip: '上一頁',
+                  onTap: () => _goToPage(_currentIndex - 1),
                 ),
               ),
-            );
-          },
+            if (_currentIndex < pageCount - 1 && notSinglePageBook)
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                child: _PageNavButton(
+                  icon: Icons.chevron_right,
+                  tooltip: '下一頁',
+                  onTap: () => _goToPage(_currentIndex + 1),
+                ),
+              ),
+          ],
         ),
-
-        if (_currentIndex > 0 && notSinglePageBook)
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            child: _PageNavButton(
-              icon: Icons.chevron_left,
-              onTap: () => _goToPage(_currentIndex - 1),
-            ),
-          ),
-
-        if (_currentIndex < pageCount - 1 && notSinglePageBook)
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            child: _PageNavButton(
-              icon: Icons.chevron_right,
-              onTap: () => _goToPage(_currentIndex + 1),
-            ),
-          ),
-      ],
+      ),
     );
   }
 }
 
-class _PageNavButton extends StatefulWidget {
+class _PageNavButton extends StatelessWidget {
+  const _PageNavButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
   final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
-
-  const _PageNavButton({required this.icon, required this.onTap});
-
-  @override
-  State<_PageNavButton> createState() => _PageNavButtonState();
-}
-
-class _PageNavButtonState extends State<_PageNavButton> {
-  bool _hovering = false;
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovering = true),
-      onExit: (_) => setState(() => _hovering = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        behavior: HitTestBehavior.translucent,
-        child: AnimatedOpacity(
-          opacity: _hovering ? 0.7 : 0.15,
-          duration: const Duration(milliseconds: 200),
-          child: Container(
-            width: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.3),
-              borderRadius: widget.icon == Icons.chevron_left
-                  ? const BorderRadius.horizontal(right: Radius.circular(8))
-                  : const BorderRadius.horizontal(left: Radius.circular(8)),
-            ),
-            child: Icon(widget.icon, color: Colors.white, size: 32),
-          ),
+    return Center(
+      child: IconButton.filledTonal(
+        tooltip: tooltip,
+        onPressed: onTap,
+        icon: Icon(icon, size: 32),
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
         ),
       ),
     );

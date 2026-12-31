@@ -1,10 +1,12 @@
-import 'define.dart';
-import 'page20.dart';
-import 'viewer.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const Text page20Title = Text('19. 喫茶易');
+import 'define.dart';
+import 'object.dart';
+import 'page20.dart';
+import 'viewer.dart';
+
+const String page20Title = '19. 喫茶易';
 
 class PdfViewerScreen extends StatefulWidget {
   const PdfViewerScreen({super.key});
@@ -13,208 +15,208 @@ class PdfViewerScreen extends StatefulWidget {
   State<PdfViewerScreen> createState() => _PdfViewerScreenState();
 }
 
-class _PdfViewerScreenState extends State<PdfViewerScreen> with AutomaticKeepAliveClientMixin {
+class _PdfViewerScreenState extends State<PdfViewerScreen> {
   int _selectedIndex = 0;
   late final List<PageController?> _pageControllers;
 
   @override
-  bool get wantKeepAlive => true;
-
-  @override
   void initState() {
     super.initState();
-    _pageControllers = books.map((b) => b.pageCount > 0 ? PageController() : null).toList();
+    _pageControllers = books.map((BookInfo b) => b.pageCount > 0 ? PageController() : null).toList();
   }
 
   @override
   void dispose() {
-    for (final c in _pageControllers) {
-      c?.dispose();
+    for (final PageController? controller in _pageControllers) {
+      controller?.dispose();
     }
     super.dispose();
   }
 
+  String get _title {
+    if (_selectedIndex == 0) {
+      return '知識通覽法（Hippocampus maps）';
+    }
+    if (_selectedIndex == 1) {
+      return '連結';
+    }
+    if (_selectedIndex == 20) {
+      return page20Title;
+    }
+    return books[_selectedIndex - 2].title;
+  }
+
+  void _selectIndex(int index) {
+    setState(() => _selectedIndex = index);
+    Navigator.pop(context);
+  }
+
+  Future<void> _openLink(String url) async {
+    final bool launched = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('無法開啟連結：$url')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final int bookIndex = _selectedIndex - 2;
     final bool isBookView = _selectedIndex > 1 && _selectedIndex < 20;
     final int numPages = isBookView ? books[bookIndex].pageCount : 0;
     final bool bookHasPages = isBookView && numPages > 0;
     final bool notSinglePageBook = numPages != 1;
+    final ColorScheme colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.cyan.shade100,
-        title: _selectedIndex == 0
-            ? const Text('知識通覧法（Hippocampus maps)')
-            : _selectedIndex == 1
-                ? const Text('連結')
-                : _selectedIndex == 20
-                    ? page20Title
-                : Text(books[bookIndex].title),
+        title: Text(_title),
         actions: bookHasPages && notSinglePageBook
-            ? [
+            ? <Widget>[
                 Padding(
-                  padding: const EdgeInsets.only(right: 15),
-                  child: DropdownButton<int>(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    borderRadius: BorderRadius.circular(10),
-                    value: books[bookIndex].currentPage,
-                    underline: Container(),
-                    items: List.generate(
-                      numPages,
-                      (index) => DropdownMenuItem(
-                        value: index + 1,
-                        child: Text('Page ${index + 1}'),
+                  padding: const EdgeInsets.only(right: 8),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: books[bookIndex].currentPage.clamp(1, numPages),
+                      borderRadius: BorderRadius.circular(12),
+                      items: List<DropdownMenuItem<int>>.generate(
+                        numPages,
+                        (int index) => DropdownMenuItem<int>(
+                          value: index + 1,
+                          child: Text('第 ${index + 1} 頁'),
+                        ),
                       ),
+                      onChanged: (int? value) {
+                        if (value != null) {
+                          _pageControllers[bookIndex]?.jumpToPage(value - 1);
+                        }
+                      },
                     ),
-                    onChanged: (int? value) {
-                      if (value != null) {
-                        _pageControllers[bookIndex]?.jumpToPage(value - 1);
-                      }
-                    },
                   ),
                 ),
               ]
-            : [],
+            : const <Widget>[],
       ),
       drawer: Drawer(
-        child: ListView(
-          children: [
-            ListTile(
-              title: const Text('易經 今解'),
-              onTap: () {
-                setState(() => _selectedIndex = 0);
-                Navigator.pop(context);
-              },
-            ),
-            ListTile(
-              title: const Text('連結'),
-              onTap: () {
-                setState(() => _selectedIndex = 1);
-                Navigator.pop(context);
-              },
-            ),
-            ...List.generate(
-              books.length,
-              (index) => ListTile(
-                title: Text(books[index].title),
-                onTap: () {
-                  setState(() => _selectedIndex = index + 2);
-                  Navigator.pop(context);
-                },
+        child: SafeArea(
+          child: ListView(
+            children: [
+              DrawerHeader(
+                decoration: BoxDecoration(color: colors.primaryContainer),
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Text(
+                    'PDF Viewer',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          color: colors.onPrimaryContainer,
+                        ),
+                  ),
+                ),
               ),
-            ),
-            ListTile(
-              title: page20Title,
-              onTap: () {
-                setState(() => _selectedIndex = 20);
-                Navigator.pop(context);
-              },
-            ),
-          ],
+              ListTile(
+                selected: _selectedIndex == 0,
+                leading: const Icon(Icons.home_outlined),
+                title: const Text('知識通覽法'),
+                onTap: () => _selectIndex(0),
+              ),
+              ListTile(
+                selected: _selectedIndex == 1,
+                leading: const Icon(Icons.link),
+                title: const Text('連結'),
+                onTap: () => _selectIndex(1),
+              ),
+              const Divider(),
+              ...List<Widget>.generate(
+                books.length,
+                (int index) => ListTile(
+                  selected: _selectedIndex == index + 2,
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: Text(books[index].title),
+                  onTap: () => _selectIndex(index + 2),
+                ),
+              ),
+              ListTile(
+                selected: _selectedIndex == 20,
+                leading: const Icon(Icons.emoji_food_beverage_outlined),
+                title: const Text(page20Title),
+                onTap: () => _selectIndex(20),
+              ),
+            ],
+          ),
         ),
       ),
-      body: _buildBody(),
+      body: SafeArea(child: _buildBody()),
     );
   }
 
   Widget _buildBody() {
     if (_selectedIndex == 0) {
       return Center(
-        child: Image.asset(
-          'assets/images/professor.jpg',
-          fit: BoxFit.cover,
-          height: double.infinity,
+        child: Semantics(
+          label: '知識通覽法封面',
+          image: true,
+          child: Image.asset(
+            'assets/images/professor.jpg',
+            fit: BoxFit.contain,
+          ),
         ),
       );
-    } else if (_selectedIndex == 1) {
-      return _buildLinksTable();
-    } else if (_selectedIndex == 20) {
-      return Page20();
-    } else {
-      final int bookIndex = _selectedIndex - 2;
-      final book = books[bookIndex];
-
-      if (book.pageCount == 0) {
-        return const Center(
-          child: Text(
-            '此書籍尚未轉換，敬請期待',
-            style: TextStyle(fontSize: 20, color: Colors.grey),
-          ),
-        );
-      }
-
-      return BookPageViewer(
-        book: book,
-        pageController: _pageControllers[bookIndex]!,
-        onPageChanged: (page) {
-          setState(() => book.currentPage = page);
-        },
-      );
     }
-  }
+    if (_selectedIndex == 1) {
+      return _LinksView(onOpen: _openLink);
+    }
+    if (_selectedIndex == 20) {
+      return const Page20();
+    }
 
-  Widget _buildLinksTable() {
-    return Container(
-      padding: const EdgeInsets.all(80),
-      alignment: Alignment.center,
-      child: Table(
-        border: TableBorder.all(),
-        children: [
-          const TableRow(
-            children: [
-              TableCell(
-                child: Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text(
-                    '網站標題',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                ),
+    final int bookIndex = _selectedIndex - 2;
+    final BookInfo book = books[bookIndex];
+    if (book.pageCount == 0) {
+      return const Center(child: Text('此書籍尚未轉換，敬請期待'));
+    }
+
+    return BookPageViewer(
+      book: book,
+      pageController: _pageControllers[bookIndex]!,
+      onPageChanged: (int page) {
+        setState(() => book.currentPage = page);
+      },
+    );
+  }
+}
+
+class _LinksView extends StatelessWidget {
+  const _LinksView({required this.onOpen});
+
+  final Future<void> Function(String url) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          itemCount: links.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (BuildContext context, int index) {
+            final LinkInfo link = links[index];
+            return Card(
+              child: ListTile(
+                minVerticalPadding: 12,
+                title: Text(link.title),
+                subtitle: Text(link.url, overflow: TextOverflow.ellipsis),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => onOpen(link.url),
               ),
-              TableCell(
-                child: Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text(
-                    '網站連結',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          ...links.map(
-            (e) => TableRow(
-              children: [
-                TableCell(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Text(e.title, style: const TextStyle(fontSize: 20)),
-                  ),
-                ),
-                TableCell(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: GestureDetector(
-                      onTap: () => launchUrl(Uri.parse(e.url)),
-                      child: Text(
-                        e.url,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          color: Colors.blue,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }

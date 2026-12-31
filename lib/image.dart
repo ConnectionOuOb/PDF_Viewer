@@ -1,64 +1,36 @@
 import 'package:flutter/material.dart';
-import 'package:octo_image/octo_image.dart';
 
-class ProgressiveImage extends StatefulWidget {
-  final String previewPath;
-  final String fullPath;
-
+class ProgressiveImage extends StatelessWidget {
   const ProgressiveImage({
     super.key,
-    required this.previewPath,
     required this.fullPath,
+    required this.semanticLabel,
   });
 
-  @override
-  State<ProgressiveImage> createState() => _ProgressiveImageState();
-}
-
-class _ProgressiveImageState extends State<ProgressiveImage> {
-  late AssetImage _fullImageProvider;
-  bool _loaded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _fullImageProvider = AssetImage(widget.fullPath);
-  }
-
-  @override
-  void didUpdateWidget(covariant ProgressiveImage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.fullPath != widget.fullPath) {
-      if (!_loaded) _fullImageProvider.evict();
-      _loaded = false;
-      _fullImageProvider = AssetImage(widget.fullPath);
-    }
-  }
-
-  @override
-  void dispose() {
-    // 若高清圖尚未載入完成，將其從圖片快取中移除，
-    // 釋放圖片解碼佇列，讓新頁面的預覽圖能優先載入
-    if (!_loaded) _fullImageProvider.evict();
-    super.dispose();
-  }
+  final String fullPath;
+  final String semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    return OctoImage(
-      image: _fullImageProvider,
-      imageBuilder: (context, child) {
-        _loaded = true;
-        return child;
-      },
-      placeholderBuilder: (context) => Image.asset(
-        widget.previewPath,
-        fit: BoxFit.contain,
-        gaplessPlayback: true,
-      ),
-      fadeInDuration: const Duration(milliseconds: 300),
-      errorBuilder: OctoError.icon(color: Colors.red),
+    return Image.asset(
+      fullPath,
       fit: BoxFit.contain,
+      gaplessPlayback: true,
+      semanticLabel: semanticLabel,
+      frameBuilder: (BuildContext context, Widget child, int? frame, bool sync) {
+        if (sync || frame != null) {
+          return child;
+        }
+        return const Center(child: CircularProgressIndicator());
+      },
+      errorBuilder: (BuildContext context, Object error, StackTrace? stackTrace) {
+        return Center(
+          child: Text(
+            '無法載入頁面',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        );
+      },
     );
   }
 }
