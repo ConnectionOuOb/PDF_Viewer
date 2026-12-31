@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() {
   runApp(const PdfViewerApp());
@@ -9,19 +9,31 @@ void main() {
 class PdfViewerApp extends StatelessWidget {
   const PdfViewerApp({super.key});
 
+  static const Color _seed = Color(0xFF0D9488);
+
   @override
   Widget build(BuildContext context) {
+    final ColorScheme lightScheme = ColorScheme.fromSeed(
+      seedColor: _seed,
+      brightness: Brightness.light,
+    );
+    final ColorScheme darkScheme = ColorScheme.fromSeed(
+      seedColor: _seed,
+      brightness: Brightness.dark,
+    );
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'PDF Viewer',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSwatch(
-          primarySwatch: Colors.blue,
-          accentColor: Colors.orange,
-          errorColor: Colors.red,
-          brightness: Brightness.light,
-        ),
+        colorScheme: lightScheme,
         useMaterial3: true,
+        visualDensity: VisualDensity.standard,
+      ),
+      darkTheme: ThemeData(
+        colorScheme: darkScheme,
+        useMaterial3: true,
+        visualDensity: VisualDensity.standard,
       ),
       home: const PdfViewerScreen(),
     );
@@ -35,7 +47,7 @@ class PdfViewerScreen extends StatefulWidget {
   State<PdfViewerScreen> createState() => _PdfViewerScreenState();
 }
 
-class _PdfViewerScreenState extends State<PdfViewerScreen> with AutomaticKeepAliveClientMixin {
+class _PdfViewerScreenState extends State<PdfViewerScreen> {
   int _selectedIndex = 0;
   final List<PdfInfo> _pdfTitles = [
     PdfInfo(path: '1.pdf', title: '1. 華光三部曲', pdfViewerController: PdfViewerController()),
@@ -47,7 +59,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with AutomaticKeepAli
     PdfInfo(path: '7.pdf', title: '7. 心知力解64卦', pdfViewerController: PdfViewerController()),
     PdfInfo(path: '8.pdf', title: '8. 歌唱易經', pdfViewerController: PdfViewerController()),
   ];
-  final List<LinkInfo> links = [
+  final List<LinkInfo> links = const [
     LinkInfo(title: 'HBR Ball', url: 'http://140.113.72.120/caseball/examples/caseball.html'),
     LinkInfo(title: '管理學家', url: 'http://140.113.72.120/ManagstBall/examples/gbball.html'),
     LinkInfo(title: '西洋藝術球', url: 'http://140.113.72.120/Artball/Art_ball/gookon/examples/index.html'),
@@ -58,222 +70,253 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with AutomaticKeepAli
   ];
 
   @override
-  bool get wantKeepAlive => true;
+  void dispose() {
+    for (final PdfInfo pdf in _pdfTitles) {
+      pdf.pdfViewerController.dispose();
+    }
+    super.dispose();
+  }
+
+  PdfInfo? get _currentPdf {
+    if (_selectedIndex < 2) {
+      return null;
+    }
+    return _pdfTitles[_selectedIndex - 2];
+  }
+
+  String get _title {
+    if (_selectedIndex == 0) {
+      return '易經 今解';
+    }
+    if (_selectedIndex == 1) {
+      return '連結';
+    }
+    return _currentPdf!.title;
+  }
+
+  void _selectIndex(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+    Navigator.pop(context);
+  }
+
+  Future<void> _openLink(String url) async {
+    final Uri uri = Uri.parse(url);
+    final bool launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('無法開啟連結：$url')),
+      );
+    }
+  }
+
+  void _zoomBy(double delta) {
+    final PdfViewerController? controller = _currentPdf?.pdfViewerController;
+    if (controller == null) {
+      return;
+    }
+    final double next = (controller.zoomLevel + delta).clamp(1.0, 5.0);
+    controller.zoomLevel = next;
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    int nowPDF = _selectedIndex - 2;
+    final PdfInfo? pdf = _currentPdf;
+    final int pageCount = pdf?.pdfViewerController.pageCount ?? 0;
+    final int pageNumber = pdf?.pdfViewerController.pageNumber ?? 0;
+    final bool canJump = pdf != null && pageCount > 0 && pageNumber >= 1 && pageNumber <= pageCount;
+    final double zoom = pdf?.pdfViewerController.zoomLevel ?? 1;
+    final ColorScheme colors = Theme.of(context).colorScheme;
+
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.cyan.shade100,
-        title: _selectedIndex == 0
-            ? const Text('易經 今解')
-            : _selectedIndex == 1
-                ? const Text('連結')
-                : Text(_pdfTitles[nowPDF].title),
-        actions: _selectedIndex > 1
-            ? [
+        title: Text(_title),
+        actions: pdf == null
+            ? const <Widget>[]
+            : <Widget>[
                 IconButton(
-                  icon: Icon(
-                    Icons.zoom_in,
-                    color: _pdfTitles[nowPDF].pdfViewerController.zoomLevel == 5 ? Colors.grey : Colors.black,
-                  ),
-                  onPressed: () {
-                    if (_pdfTitles[nowPDF].pdfViewerController.zoomLevel < 5) {
-                      _pdfTitles[nowPDF].pdfViewerController.zoomLevel += 1;
-                    }
-                    setState(() {});
-                  },
+                  tooltip: '放大',
+                  onPressed: zoom >= 5 ? null : () => _zoomBy(1),
+                  icon: const Icon(Icons.zoom_in),
                 ),
-                const SizedBox(width: 10),
                 IconButton(
-                  icon: Icon(
-                    Icons.zoom_out,
-                    color: _pdfTitles[nowPDF].pdfViewerController.zoomLevel == 1 ? Colors.grey : Colors.black,
-                  ),
-                  onPressed: () {
-                    if (_pdfTitles[nowPDF].pdfViewerController.zoomLevel > 1) {
-                      _pdfTitles[nowPDF].pdfViewerController.zoomLevel -= 1;
-                    }
-                    setState(() {});
-                  },
+                  tooltip: '縮小',
+                  onPressed: zoom <= 1 ? null : () => _zoomBy(-1),
+                  icon: const Icon(Icons.zoom_out),
                 ),
-                const SizedBox(width: 10),
-                Padding(
-                  padding: const EdgeInsets.only(right: 15),
-                  child: DropdownButton<int>(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    borderRadius: BorderRadius.circular(10),
-                    value: _pdfTitles[nowPDF].pdfViewerController.pageNumber,
-                    underline: Container(),
-                    items: List.generate(
-                      _pdfTitles[nowPDF].pdfViewerController.pageCount,
-                      (index) => DropdownMenuItem(
-                        value: index + 1,
-                        child: Text('Page ${index + 1}'),
+                if (canJump)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<int>(
+                        value: pageNumber,
+                        borderRadius: BorderRadius.circular(12),
+                        items: List<DropdownMenuItem<int>>.generate(
+                          pageCount,
+                          (int index) => DropdownMenuItem<int>(
+                            value: index + 1,
+                            child: Text('第 ${index + 1} 頁'),
+                          ),
+                        ),
+                        onChanged: (int? value) {
+                          if (value != null) {
+                            pdf.pdfViewerController.jumpToPage(value);
+                          }
+                        },
                       ),
                     ),
-                    onChanged: (int? value) {
-                      setState(() {
-                        if (value != null) {
-                          _pdfTitles[nowPDF].pdfViewerController.jumpToPage(value);
-                        }
-                      });
-                    },
                   ),
-                ),
-                const SizedBox(width: 10),
-              ]
-            : [],
+              ],
       ),
       drawer: Drawer(
-        child: ListView(
-          children: [
-            ListTile(
-              title: const Text('易經 今解'),
-              onTap: () {
-                setState(() {
-                  _selectedIndex = 0;
-                });
-                Navigator.pop(context);
-              },
-            ),
-            ListTile(
-              title: const Text('連結'),
-              onTap: () {
-                setState(() {
-                  _selectedIndex = 1;
-                });
-                Navigator.pop(context);
-              },
-            ),
-            ...List.generate(
-              _pdfTitles.length,
-              (index) => ListTile(
-                title: Text(_pdfTitles[index].title),
-                onTap: () {
-                  setState(() {
-                    _selectedIndex = index + 2;
-                  });
-                  Navigator.pop(context);
-                },
+        child: SafeArea(
+          child: ListView(
+            children: [
+              DrawerHeader(
+                decoration: BoxDecoration(color: colors.primaryContainer),
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Text(
+                    'PDF Viewer',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          color: colors.onPrimaryContainer,
+                        ),
+                  ),
+                ),
               ),
-            ),
-          ],
+              ListTile(
+                selected: _selectedIndex == 0,
+                leading: const Icon(Icons.home_outlined),
+                title: const Text('易經 今解'),
+                onTap: () => _selectIndex(0),
+              ),
+              ListTile(
+                selected: _selectedIndex == 1,
+                leading: const Icon(Icons.link),
+                title: const Text('連結'),
+                onTap: () => _selectIndex(1),
+              ),
+              const Divider(),
+              ...List<Widget>.generate(
+                _pdfTitles.length,
+                (int index) => ListTile(
+                  selected: _selectedIndex == index + 2,
+                  leading: const Icon(Icons.picture_as_pdf_outlined),
+                  title: Text(_pdfTitles[index].title),
+                  onTap: () => _selectIndex(index + 2),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      body: _buildBody(),
+      body: SafeArea(child: _buildBody()),
     );
   }
 
   Widget _buildBody() {
     if (_selectedIndex == 0) {
       return Center(
-        child: Image.asset(
-          'assets/images/professor.jpg',
-          fit: BoxFit.cover,
-          height: double.infinity,
+        child: Semantics(
+          label: '易經今解封面',
+          image: true,
+          child: Image.asset(
+            'assets/images/professor.jpg',
+            fit: BoxFit.contain,
+          ),
         ),
-      );
-    } else if (_selectedIndex == 1) {
-      return Container(
-        padding: const EdgeInsets.all(80),
-        alignment: Alignment.center,
-        child: Table(
-          border: TableBorder.all(),
-          children: [
-            const TableRow(
-              children: [
-                TableCell(
-                  child: Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Text(
-                      '網站標題',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-                TableCell(
-                  child: Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Text(
-                      '網站連結',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            ...links.map(
-              (e) => TableRow(
-                children: [
-                  TableCell(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Text(e.title, style: const TextStyle(fontSize: 20)),
-                    ),
-                  ),
-                  TableCell(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: GestureDetector(
-                        onTap: () {
-                          launchUrl(Uri.parse(e.url));
-                        },
-                        child: Text(
-                          e.url,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            color: Colors.blue,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      int pdfIndex = _selectedIndex - 2;
-      return SfPdfViewer.asset(
-        'assets/pdfs/${_pdfTitles[pdfIndex].path}',
-        controller: _pdfTitles[pdfIndex].pdfViewerController,
-        maxZoomLevel: 5,
-        enableDoubleTapZooming: true,
-        pageLayoutMode: PdfPageLayoutMode.single,
-        interactionMode: PdfInteractionMode.pan,
-        onDocumentLoaded: (PdfDocumentLoadedDetails details) {
-          setState(() {});
-        },
-        onPageChanged: (PdfPageChangedDetails details) {
-          setState(() {});
-        },
       );
     }
+    if (_selectedIndex == 1) {
+      return _LinksView(links: links, onOpen: _openLink);
+    }
+
+    final PdfInfo pdf = _pdfTitles[_selectedIndex - 2];
+    return SfPdfViewer.asset(
+      'assets/pdfs/${pdf.path}',
+      key: ValueKey<String>(pdf.path),
+      controller: pdf.pdfViewerController,
+      maxZoomLevel: 5,
+      enableDoubleTapZooming: true,
+      pageLayoutMode: PdfPageLayoutMode.single,
+      interactionMode: PdfInteractionMode.pan,
+      onDocumentLoaded: (PdfDocumentLoadedDetails details) {
+        setState(() {});
+      },
+      onPageChanged: (PdfPageChangedDetails details) {
+        setState(() {});
+      },
+      onDocumentLoadFailed: (PdfDocumentLoadFailedDetails details) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('無法載入 PDF：${details.description}')),
+        );
+      },
+    );
+  }
+}
+
+class _LinksView extends StatelessWidget {
+  const _LinksView({required this.links, required this.onOpen});
+
+  final List<LinkInfo> links;
+  final Future<void> Function(String url) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool wide = constraints.maxWidth >= 768;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: ListView.separated(
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? 32 : 16,
+                vertical: 16,
+              ),
+              itemCount: links.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (BuildContext context, int index) {
+                final LinkInfo link = links[index];
+                return Card(
+                  child: ListTile(
+                    minVerticalPadding: 12,
+                    title: Text(link.title),
+                    subtitle: Text(
+                      link.url,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.open_in_new),
+                    onTap: () => onOpen(link.url),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
 class PdfInfo {
-  final String title;
-  final String path;
-  PdfViewerController pdfViewerController;
-
   PdfInfo({
     required this.title,
     required this.path,
     required this.pdfViewerController,
   });
+
+  final String title;
+  final String path;
+  final PdfViewerController pdfViewerController;
 }
 
 class LinkInfo {
+  const LinkInfo({required this.title, required this.url});
+
   final String title;
   final String url;
-
-  LinkInfo({required this.title, required this.url});
 }
