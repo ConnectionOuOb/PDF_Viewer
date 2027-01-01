@@ -22,7 +22,13 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   @override
   void initState() {
     super.initState();
-    _pageControllers = books.map((BookInfo b) => b.pageCount > 0 ? PageController() : null).toList();
+    _pageControllers = books
+        .map(
+          (BookInfo b) => b.pageCount > 0
+              ? PageController(initialPage: (b.currentPage - 1).clamp(0, b.pageCount - 1))
+              : null,
+        )
+        .toList();
   }
 
   @override
@@ -58,9 +64,24 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
     );
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('無法開啟連結：$url')),
+        SnackBar(
+          content: Text('無法開啟連結：$url。請檢查網路後再試一次。'),
+          action: SnackBarAction(
+            label: '重試',
+            onPressed: () => _openLink(url),
+          ),
+        ),
       );
     }
+  }
+
+  void _jumpToPage(int bookIndex, int pageNumber) {
+    final BookInfo book = books[bookIndex];
+    if (book.pageCount <= 0) {
+      return;
+    }
+    final int page = pageNumber.clamp(1, book.pageCount);
+    _pageControllers[bookIndex]?.jumpToPage(page - 1);
   }
 
   @override
@@ -92,7 +113,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                       ),
                       onChanged: (int? value) {
                         if (value != null) {
-                          _pageControllers[bookIndex]?.jumpToPage(value - 1);
+                          _jumpToPage(bookIndex, value);
                         }
                       },
                     ),
@@ -162,6 +183,16 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
           child: Image.asset(
             'assets/images/professor.jpg',
             fit: BoxFit.contain,
+            errorBuilder: (BuildContext context, Object error, StackTrace? stackTrace) {
+              return Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  '無法載入封面圖片。請重新整理頁面後再試。',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              );
+            },
           ),
         ),
       );
@@ -180,10 +211,11 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
     }
 
     return BookPageViewer(
+      key: ValueKey<int>(book.id),
       book: book,
       pageController: _pageControllers[bookIndex]!,
       onPageChanged: (int page) {
-        setState(() => book.currentPage = page);
+        setState(() => book.currentPage = page.clamp(1, book.pageCount));
       },
     );
   }
@@ -196,28 +228,36 @@ class _LinksView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 960),
-        child: ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          itemCount: links.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
-          itemBuilder: (BuildContext context, int index) {
-            final LinkInfo link = links[index];
-            return Card(
-              child: ListTile(
-                minVerticalPadding: 12,
-                title: Text(link.title),
-                subtitle: Text(link.url, overflow: TextOverflow.ellipsis),
-                trailing: const Icon(Icons.open_in_new),
-                onTap: () => onOpen(link.url),
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool wide = constraints.maxWidth >= 768;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: ListView.separated(
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? 32 : 16,
+                vertical: 16,
               ),
-            );
-          },
-        ),
-      ),
+              itemCount: links.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (BuildContext context, int index) {
+                final LinkInfo link = links[index];
+                return Card(
+                  child: ListTile(
+                    minVerticalPadding: 12,
+                    title: Text(link.title),
+                    subtitle: Text(link.url, overflow: TextOverflow.ellipsis),
+                    trailing: const Icon(Icons.open_in_new),
+                    onTap: () => onOpen(link.url),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 }

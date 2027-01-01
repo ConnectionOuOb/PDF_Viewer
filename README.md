@@ -2,41 +2,47 @@
 
 A Flutter web app that displays textbook pages, related course links, and an embedded Tea Hexagram view.
 
-以 Flutter 製作的網頁應用，用來閱讀教材頁面、開啟相關課程連結，並嵌入茶卦易經檢視。
+以 Flutter 製作的網頁應用，用來閱讀教材頁面、開啟相關課程連結，並嵌入喫茶易檢視。
+
+繁體中文文件請見 [README.zh-TW.md](README.zh-TW.md)。
 
 ## Demo
 
 - [ebook](https://connectionouob.github.io/ebook/)
 
-## Features / 功能
+## Branches
 
-- Drawer navigation for the cover, links, textbooks, and Tea Hexagram  
-  以側欄切換封面、連結、教材與喫茶易
-- Page jump, swipe, and keyboard arrows  
-  跳頁、滑動與方向鍵翻頁
-- Light and dark themes that follow the system setting  
-  淺色與深色主題會跟隨系統設定
+- `main` is the production PDF viewer. It opens eight textbook PDFs.
+- `dev` is this preview implementation. It shows converted page images for 18 textbooks and embeds the Tea Hexagram view.
 
-## Download / 下載
+These two branches are different apps. Keep the image-based preview on `dev` and the PDF viewer on `main`.
+
+## Features
+
+- Drawer navigation for the cover, links, 18 textbooks, and Tea Hexagram
+- Page jump, swipe, previous/next buttons, and keyboard arrows
+- Pinch zoom and double-tap zoom between 1x and 5x
+- Restores the last page when returning to a textbook
+- Light and dark themes that follow the system setting
+
+## Download
 
 ```bash
 git clone -b dev https://github.com/ConnectionOuOb/PDF_Viewer.git
 cd PDF_Viewer
 ```
 
-## Build / 建置
+## Build
 
 ```bash
 flutter pub get
+flutter analyze --no-fatal-infos
+flutter test
 flutter build web --base-href "/ebook/"
 ```
 
 The production branch is `main`. The preview branch is `dev`.
 
-正式環境分支為 `main`，預覽分支為 `dev`。
-
-## License / 授權
+## License
 
 This repository currently has no LICENSE file. All rights reserved unless a license is added later.
-
-本儲存庫目前沒有 LICENSE 檔。在另行加入授權之前，保留所有權利。

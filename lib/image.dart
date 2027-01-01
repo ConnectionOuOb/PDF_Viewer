@@ -25,9 +25,13 @@ class ProgressiveImage extends StatelessWidget {
       },
       errorBuilder: (BuildContext context, Object error, StackTrace? stackTrace) {
         return Center(
-          child: Text(
-            '無法載入頁面',
-            style: Theme.of(context).textTheme.titleMedium,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              '無法載入頁面。請確認教材圖片存在後再試。',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
         );
       },

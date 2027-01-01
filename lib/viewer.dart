@@ -22,13 +22,29 @@ class BookPageViewer extends StatefulWidget {
 
 class _BookPageViewerState extends State<BookPageViewer> {
   final Map<int, TransformationController> _transformControllers = <int, TransformationController>{};
-  int _currentIndex = 0;
+  late int _currentIndex;
 
   TransformationController _controllerFor(int pageIndex) {
     return _transformControllers.putIfAbsent(
       pageIndex,
       TransformationController.new,
     );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final int lastIndex = widget.book.pageCount - 1;
+    _currentIndex = (widget.book.currentPage - 1).clamp(0, lastIndex < 0 ? 0 : lastIndex);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.pageController.hasClients) {
+        return;
+      }
+      final int visible = widget.pageController.page?.round() ?? _currentIndex;
+      if (visible != _currentIndex) {
+        widget.pageController.jumpToPage(_currentIndex);
+      }
+    });
   }
 
   @override
@@ -40,13 +56,15 @@ class _BookPageViewerState extends State<BookPageViewer> {
   }
 
   void _goToPage(int index) {
+    final int lastIndex = widget.book.pageCount - 1;
+    final int target = index.clamp(0, lastIndex < 0 ? 0 : lastIndex);
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (reduceMotion) {
-      widget.pageController.jumpToPage(index);
+      widget.pageController.jumpToPage(target);
       return;
     }
     widget.pageController.animateToPage(
-      index,
+      target,
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOut,
     );
@@ -130,6 +148,27 @@ class _BookPageViewerState extends State<BookPageViewer> {
                   icon: Icons.chevron_right,
                   tooltip: '下一頁',
                   onTap: () => _goToPage(_currentIndex + 1),
+                ),
+              ),
+            if (notSinglePageBook)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 12,
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      child: Text(
+                        '第 ${_currentIndex + 1} / $pageCount 頁',
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                  ),
                 ),
               ),
           ],
