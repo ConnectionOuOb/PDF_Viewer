@@ -4,39 +4,47 @@ A Flutter web app that displays textbook PDFs, related course links, and a cover
 
 以 Flutter 製作的網頁應用，用來閱讀教材 PDF、開啟相關課程連結，並顯示封面頁。
 
+繁體中文文件請見 [README.zh-TW.md](README.zh-TW.md)。
+
 ## Demo
 
 - [ebook](https://connectionouob.github.io/ebook/)
 
-## Features / 功能
+## Branches
 
-- Drawer navigation for the cover, links, and eight textbooks  
-  以側欄切換封面、連結與八本教材
-- PDF zoom and page jump controls  
-  PDF 縮放與跳頁
-- Light and dark themes that follow the system setting  
-  淺色與深色主題會跟隨系統設定
+- `main` is the production PDF viewer. It opens eight textbook PDFs with Syncfusion Flutter PDF Viewer.
+- `dev` is a separate preview implementation. It shows converted page images, more textbooks, and an embedded Tea Hexagram view.
 
-## Download / 下載
+These two branches are different apps. Do not merge them into one viewer unless you intend to replace the production PDF flow.
+
+## Features
+
+- Drawer navigation for the cover, links, and eight textbooks
+- PDF zoom, pan, page jump, previous/next controls, and keyboard arrows
+- Zoom stays between 1x and 5x
+- Light and dark themes that follow the system setting
+- Locally hosted PDF.js 2.11.338 files used by the web viewer
+
+## Download
 
 ```bash
 git clone https://github.com/ConnectionOuOb/PDF_Viewer.git
 cd PDF_Viewer
 ```
 
-## Build / 建置
+## Build
 
 ```bash
 flutter pub get
+flutter analyze --no-fatal-infos
+flutter test
 flutter build web --base-href "/ebook/"
 ```
 
 The production branch is `main`. The preview branch is `dev`.
 
-正式環境分支為 `main`，預覽分支為 `dev`。
-
-## License / 授權
+## License
 
 This repository currently has no LICENSE file. All rights reserved unless a license is added later.
 
-本儲存庫目前沒有 LICENSE 檔。在另行加入授權之前，保留所有權利。
+Vendored PDF.js files in `web/pdfjs/` remain under the Apache License 2.0. See `web/pdfjs/LICENSE`.
